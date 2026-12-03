@@ -950,6 +950,7 @@ final class KeyboardModel {
 
     func record() {
         guard hasFullAccess else { return show(.message(Self.fullAccessMessage)) }
+        PolishLog.write("dictation keyboard record tapped")
         controller.openContainingApp(AppGroup.dictationURL)
     }
 
@@ -963,6 +964,7 @@ final class KeyboardModel {
         guard hasFullAccess,
               let text = AppGroup.defaults.string(forKey: SettingsKeys.pendingDictation) else { return }
         AppGroup.defaults.removeObject(forKey: SettingsKeys.pendingDictation)
+        PolishLog.write("dictation keyboard inserting chars=\(text.count) visible=\(controller.view.window != nil)")
         insert(text)
         syncWithDocument()
         show(.dictated)
