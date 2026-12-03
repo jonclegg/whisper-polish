@@ -55,7 +55,7 @@ final class TextInserterTests: XCTestCase {
     // started a second dictation. ⌘ must go down first and come up last,
     // with nothing still flagged on the final event.
     func testCommandShortcutReleasesCommandLast() {
-        let keystrokes = PasteboardTextInserter.commandKeystrokes(virtualKey: 9)
+        let keystrokes = PasteboardTextInserter.commandKeystrokes(virtualKey: 9, heldModifiers: [])
         XCTAssertEqual(keystrokes.first?.keyCode, ModifierKeyCode.leftCommand)
         XCTAssertEqual(keystrokes.first?.isDown, true)
         XCTAssertEqual(keystrokes.last?.keyCode, ModifierKeyCode.leftCommand)
@@ -64,5 +64,14 @@ final class TextInserterTests: XCTestCase {
         let letter = keystrokes.filter { $0.keyCode == 9 }
         XCTAssertEqual(letter.map(\.isDown), [true, false])
         XCTAssertTrue(letter.allSatisfy { $0.flags == .maskCommand })
+    }
+
+    // The fix shortcut posts ⌘C while the user still holds ⌘⇧: the closing
+    // event must leave those held, not release them under the user's hand.
+    func testCommandShortcutLeavesTheUsersHeldModifiersHeld() {
+        let held: CGEventFlags = [.maskCommand, .maskShift]
+        let keystrokes = PasteboardTextInserter.commandKeystrokes(virtualKey: 8, heldModifiers: held)
+        XCTAssertEqual(keystrokes.last?.flags, held)
+        XCTAssertTrue(keystrokes.filter { $0.keyCode == 8 }.allSatisfy { $0.flags == .maskCommand })
     }
 }
