@@ -81,13 +81,30 @@ final class AudioRecorder {
         timer?.invalidate()
         timer = nil
         guard let recorder, let fileURL else { return nil }
-        let duration = recorder.currentTime
+        var duration = recorder.currentTime
         recorder.stop()
         self.recorder = nil
         self.isRecording = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #if DEBUG
+        duration = Self.substituteTestClip(at: fileURL) ?? duration
+        #endif
         return (fileURL, duration)
     }
+
+    #if DEBUG
+    /// Debug builds only: when Documents/test-clip.wav exists, it replaces what
+    /// the microphone recorded, so dictation can be tested in the simulator
+    /// with a known clip and without playing sound out loud.
+    private static func substituteTestClip(at url: URL) -> TimeInterval? {
+        let clip = URL.documentsDirectory.appending(path: "test-clip.wav")
+        guard FileManager.default.fileExists(atPath: clip.path) else { return nil }
+        try? FileManager.default.removeItem(at: url)
+        try! FileManager.default.copyItem(at: clip, to: url)
+        let file = try! AVAudioFile(forReading: url)
+        return Double(file.length) / file.fileFormat.sampleRate
+    }
+    #endif
 
     func cancel() {
         if let result = stop() {

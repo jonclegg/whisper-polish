@@ -23,7 +23,14 @@ final class RecordingController {
     var isActive: Bool { phase != .idle }
 
     func begin(forKeyboard: Bool = false) async {
-        guard phase == .idle else { return }
+        guard phase == .idle else {
+            // "Record on open" and the keyboard's record button both start a
+            // recording when the keyboard opens the app, in no fixed order. If
+            // the launch one got there first, the keyboard still asked for this
+            // recording, so its transcript must go back to the keyboard.
+            if forKeyboard { isKeyboardDictation = true }
+            return
+        }
         phase = .starting
         isKeyboardDictation = forKeyboard
         guard await AudioRecorder.requestPermission() else {
