@@ -306,7 +306,7 @@ struct NotesListView: View {
             return
         }
 
-        Task { await recording.begin() }
+        Task { await recording.begin(onLaunch: true) }
     }
 }
 

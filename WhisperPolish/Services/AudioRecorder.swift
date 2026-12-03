@@ -81,13 +81,13 @@ final class AudioRecorder {
         timer?.invalidate()
         timer = nil
         guard let recorder, let fileURL else { return nil }
-        var duration = recorder.currentTime
+        let duration = recorder.currentTime
         recorder.stop()
         self.recorder = nil
         self.isRecording = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #if DEBUG
-        duration = Self.substituteTestClip(at: fileURL) ?? duration
+        if let clipDuration = Self.substituteTestClip(at: fileURL) { return (fileURL, clipDuration) }
         #endif
         return (fileURL, duration)
     }
