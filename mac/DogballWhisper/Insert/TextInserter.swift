@@ -191,15 +191,35 @@ final class PasteboardTextInserter: TextInserting {
             [.permitLocalKeyboardEvents, .permitLocalMouseEvents],
             state: .eventSuppressionStateSuppressionInterval
         )
+        for keystroke in commandKeystrokes(virtualKey: virtualKey) {
+            let event = CGEvent(
+                keyboardEventSource: source, virtualKey: keystroke.keyCode, keyDown: keystroke.isDown)
+            event?.flags = keystroke.flags
+            event?.post(tap: .cghidEventTap)
+        }
+    }
 
-        let down = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: true)
-        let up = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: false)
-        // Set flags explicitly so a still-held modifier cannot turn this into
-        // some other shortcut.
-        down?.flags = .maskCommand
-        up?.flags = .maskCommand
-        down?.post(tap: .cghidEventTap)
-        up?.post(tap: .cghidEventTap)
+    struct Keystroke: Equatable {
+        let keyCode: CGKeyCode
+        let isDown: Bool
+        let flags: CGEventFlags
+    }
+
+    /// ⌘ goes down and comes back up as keys of its own, around the letter.
+    /// Posting only the letter with the Command flag set leaves the system's
+    /// modifier state reporting ⌘ as held afterwards, so the user's next
+    /// press of the dictation key arrives as ⌘⌥, which the matcher reads as
+    /// a different shortcut: the first dictation pastes and the second never
+    /// starts. The closing ⌘-up with no flags is what clears that state.
+    /// Flags are set explicitly on every event so a modifier the user is
+    /// still holding cannot turn this into some other shortcut.
+    static func commandKeystrokes(virtualKey: CGKeyCode) -> [Keystroke] {
+        [
+            Keystroke(keyCode: ModifierKeyCode.leftCommand, isDown: true, flags: .maskCommand),
+            Keystroke(keyCode: virtualKey, isDown: true, flags: .maskCommand),
+            Keystroke(keyCode: virtualKey, isDown: false, flags: .maskCommand),
+            Keystroke(keyCode: ModifierKeyCode.leftCommand, isDown: false, flags: []),
+        ]
     }
 }
 

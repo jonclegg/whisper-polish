@@ -49,4 +49,20 @@ final class TextInserterTests: XCTestCase {
             PasteboardTextInserter.shouldRestore(currentChangeCount: 43, expectedChangeCount: 42)
         )
     }
+
+    // Posting only V with the Command flag left the system reporting ⌘ as
+    // held, so the next press of the dictation key read as ⌘⌥ and never
+    // started a second dictation. ⌘ must go down first and come up last,
+    // with nothing still flagged on the final event.
+    func testCommandShortcutReleasesCommandLast() {
+        let keystrokes = PasteboardTextInserter.commandKeystrokes(virtualKey: 9)
+        XCTAssertEqual(keystrokes.first?.keyCode, ModifierKeyCode.leftCommand)
+        XCTAssertEqual(keystrokes.first?.isDown, true)
+        XCTAssertEqual(keystrokes.last?.keyCode, ModifierKeyCode.leftCommand)
+        XCTAssertEqual(keystrokes.last?.isDown, false)
+        XCTAssertEqual(keystrokes.last?.flags, [])
+        let letter = keystrokes.filter { $0.keyCode == 9 }
+        XCTAssertEqual(letter.map(\.isDown), [true, false])
+        XCTAssertTrue(letter.allSatisfy { $0.flags == .maskCommand })
+    }
 }
