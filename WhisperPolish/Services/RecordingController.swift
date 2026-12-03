@@ -44,23 +44,30 @@ final class RecordingController {
         guard phase == .idle else {
             if forKeyboard, Self.keyboardMayClaim(launchRecordingStartedAt: launchRecordingStartedAt, now: .now) {
                 isKeyboardDictation = true
+                PolishLog.write("dictation keyboard claimed the record-on-open recording")
+            } else {
+                PolishLog.write("dictation begin ignored: already \(phase) forKeyboard=\(forKeyboard) onLaunch=\(onLaunch)")
             }
             return
         }
+        PolishLog.write("dictation begin forKeyboard=\(forKeyboard) onLaunch=\(onLaunch)")
         launchRecordingStartedAt = onLaunch ? .now : nil
         phase = .starting
         isKeyboardDictation = forKeyboard
         guard await AudioRecorder.requestPermission() else {
             phase = .idle
             errorMessage = "Microphone access is off. Enable it in Settings → Privacy → Microphone."
+            PolishLog.write("dictation begin failed: no microphone permission")
             return
         }
         do {
             try await recorder.start()
             phase = .recording
+            PolishLog.write("dictation recording")
         } catch {
             phase = .idle
             errorMessage = error.localizedDescription
+            PolishLog.write("dictation begin failed: \(error)")
         }
     }
 

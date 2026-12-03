@@ -110,6 +110,7 @@ final class KeyboardViewController: UIInputViewController {
         dictationTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.model.insertPendingDictation() }
         }
+        PolishLog.write("dictation keyboard appeared")
         model.insertPendingDictation()
     }
 

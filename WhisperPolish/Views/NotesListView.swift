@@ -141,11 +141,13 @@ struct NotesListView: View {
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
+                PolishLog.write("dictation app active")
                 launchRecordingGate.appBecameActive()
                 handleAppReady()
             case .inactive:
                 launchRecordingGate.appMovedAway()
             case .background:
+                PolishLog.write("dictation app background")
                 launchRecordingGate.appMovedAway()
                 showKeyboardHandoff = false
             @unknown default:
@@ -158,6 +160,7 @@ struct NotesListView: View {
             showSettings = false
             switch url {
             case AppGroup.dictationURL:
+                PolishLog.write("dictation keyboard link opened the app")
                 path.removeAll()
                 Task { await recording.begin(forKeyboard: true) }
             case AppGroup.newStyleURL:
@@ -227,6 +230,7 @@ struct NotesListView: View {
     /// finishes in the background (the model warm-up usually beat us here).
     private func handleRecorded(url: URL, duration: TimeInterval) {
         let forKeyboard = recording.isKeyboardDictation
+        PolishLog.write(String(format: "dictation stopped %.1fs forKeyboard=%@", duration, "\(forKeyboard)"))
         let note = Note(
             source: .voice,
             originalText: "",
@@ -244,11 +248,22 @@ struct NotesListView: View {
             // Keyboard dictation users leave right after stopping; finish the transcript anyway.
             let backgroundTask = UIApplication.shared.beginBackgroundTask()
             defer { UIApplication.shared.endBackgroundTask(backgroundTask) }
-            let text = (try? await transcription.transcribe(url: url)) ?? ""
+            let started = Date()
+            let text: String
+            do {
+                text = try await transcription.transcribe(url: url)
+            } catch {
+                PolishLog.write("dictation transcription failed: \(error)")
+                text = ""
+            }
+            PolishLog.write(String(
+                format: "dictation transcribed chars=%d in %.1fs, app %@", text.count,
+                Date().timeIntervalSince(started), UIApplication.shared.applicationState == .active ? "in front" : "in background"))
             note.originalText = text
             note.isTranscribing = false
             if forKeyboard && !text.isEmpty {
                 AppGroup.defaults.set(text, forKey: SettingsKeys.pendingDictation)
+                PolishLog.write("dictation handed to the keyboard")
             }
             if autoCopy && !text.isEmpty {
                 UIPasteboard.general.string = text
@@ -306,6 +321,7 @@ struct NotesListView: View {
             return
         }
 
+        PolishLog.write("dictation record-on-open starting")
         Task { await recording.begin(onLaunch: true) }
     }
 }
